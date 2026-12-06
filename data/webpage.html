@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NBP</title>
+  <style>
+    body { font-family: sans-serif; max-width: 420px; margin: 2em auto; padding: 0 1em; }
+    section { border: 1px solid #ccc; border-radius: 8px; padding: 0.2em 1em 1em; margin-bottom: 1.5em; }
+    h2 { font-size: 1.1em; line-height: 1.3; margin: 0.9em 0 0.6em; }
+    label, output { display: block; margin: 0.8em 0 0.3em; }
+    input, button { font-size: 1em; padding: 0.4em; }
+    input[type=number] { width: 100%; box-sizing: border-box; }
+    output { font-size: 1.5em; font-weight: bold; }
+
+    .row { display: flex; align-items: center; gap: 0.8em; margin: 0.8em 0; }
+    .row input[type=number] { flex: 1; min-width: 0; }
+    .status { width: 1.4em; height: 1.4em; border-radius: 50%; background: red; flex: none; }
+    .status.orange { background: orange; }
+    .status.green  { background: limegreen; }
+
+    /* NBP feedback buttons: greyed out by default, soft green / soft red when enabled */
+    .row.feedback button { flex: 1; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; }
+    #NBPdived:enabled   { background: #cdeccd; border-color: #8cc98c; }
+    #NBPstayed:enabled  { background: #f5cfcf; border-color: #d99a9a; }
+    .row.feedback button:disabled { background: #eee; color: #999; border-color: #ddd; cursor: default; }
+  </style>
+</head>
+<body>
+
+  <!-- Status -->
+  <section>
+    <h2>Status</h2>
+    <div class="row">
+      <span id="zeroPositionKonwn" class="status" title="green = BE referenced, red = not referenced"></span>
+      <span>BE referenced</span>
+    </div>
+  </section>
+
+  <!-- Manual control -->
+  <section>
+    <h2>Manuelle Kontrolle</h2>
+
+    <label for="moveSteps">moveSteps</label>
+    <div class="row">
+      <input type="number" id="moveSteps" step="1" value="0">
+      <button id="moveStepsButton">moveSteps</button>
+    </div>
+
+    <label for="moveTo">moveTo</label>
+    <div class="row">
+      <input type="number" id="moveTo" step="1" value="0">
+      <button id="moveToButton">moveTo</button>
+    </div>
+  </section>
+
+  <!-- Neutral Buoyancy Position calibration -->
+  <section>
+    <h2>Neutral Buoyancy Position<br>Kalibrierung</h2>
+
+    <label for="NBPresolution">NBP resolution</label>
+    <input type="number" id="NBPresolution" step="1" value="0">
+
+    <div class="row">
+      <button id="NBPlaunch">Launch NBP</button>
+      <span id="NBPstatus" class="status" title="red = idle, orange = launch confirmed, green = determined"></span>
+    </div>
+
+    <div class="row feedback">
+      <button id="NBPdived" disabled>Abgetaucht</button>
+      <button id="NBPstayed" disabled>Geblieben</button>
+    </div>
+
+    <label for="NBPresult">NBP result</label>
+    <output id="NBPresult">-</output>
+  </section>
+
+  <!-- Step response -->
+  <section>
+    <h2>Sprungantwort</h2>
+
+    <label for="stepResponseStartPosition">Startwert</label>
+    <input type="number" id="stepResponseStartPosition" step="1" value="0">
+
+    <label for="stepResponseStepHight">Sprunghöhe</label>
+    <input type="number" id="stepResponseStepHight" step="1" value="0">
+
+    <label for="stepResponseDuration">Sinkdauer [s]</label>
+    <input type="number" id="stepResponseDuration" step="1" value="0">
+
+    <div class="row">
+      <button id="stepResponseLaunch">Launch</button>
+      <span id="stepResponseStatus" class="status" title="red = idle, orange = launch confirmed, green = done"></span>
+    </div>
+
+    <div class="row">
+      <button id="logDownload">Log Download</button>
+    </div>
+  </section>
+
+  <script src="script.js"></script>
+</body>
+</html>
