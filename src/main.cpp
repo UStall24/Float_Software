@@ -11,6 +11,7 @@
 #include <Wire.h>
 #include <math.h>
 
+//Leck Eierinis
 #define I2C_SCL 22  //Pins for I2C
 #define I2C_SDA 21
 
@@ -705,6 +706,7 @@ void loop() {
     balluffPressure = (ads1015.computeVolts(ads1015.readADC_SingleEnded(1)) / 3.3*3000-1000) / 10; //Reads Voltage at ADS and calculates it to Pressure in Pa
     floatBottomWaterPressure = balluffPressure; //Balluff Pressure, as its a differential Sensor lol
     balluffPreviousTimeMillis = millis(); 
+    Serial.println(floatBottomWaterPressure);
   }
 
   //Continuous loops
