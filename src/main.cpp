@@ -649,7 +649,7 @@ void stepperNegotiateMovement(){    //Negotiats where Stepper should move and if
 }
 
 //Additional Website functions, that require the state machines, because I cant be bother right now (22:30) to implement it better
-
+//Leck weiter Eier
 
 void setup() {
   Serial.begin(115200);
