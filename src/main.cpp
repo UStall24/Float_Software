@@ -11,7 +11,6 @@
 #include <Wire.h>
 #include <math.h>
 
-//Leck Eierinis
 #define I2C_SCL 22  //Pins for I2C
 #define I2C_SDA 21
 
@@ -635,7 +634,9 @@ void stepperNegotiateMovement(){    //Negotiats where Stepper should move and if
         stepper.run();                      //keep Servo running
         //Serial.println("Still Stoping");
       } 
-      stepper.setCurrentPosition(0);        //Reset zero Position
+      BEreferenced = true;    
+      sendJsonBool("zeroPositionKonwn", true);  //Send MSG to UI
+      stepper.setCurrentPosition(0);        //Reset zero Position at the end of breaking, should stop at same position regardless of end switch
     } else if(targetPosition < 0){          //If in Limit the second cycle, only allow movement out of Limit
       targetPosition = stepperCurrentPos;   //Prevent Servo from driving over End Stop
       //Serial.println("Prevented Positive Movement");
