@@ -69,8 +69,10 @@ uint8_t logSendClient = 0;
 
 //Stepper specific Variables
 int stepperCurrentPos = 0;    //Position of Stepper, update every cycle of loop()
-const int upperLimitSwitchPin = 14; //Pin for Upper Limit Switch
-const int lowerLimitSwitchPin = 13; //Pin for Lower Limit Switch
+const int upperLimitSwitchPin = 13; //Pin for Upper Limit Switch
+bool lowerLimitSwitchPressed = false; //Public to enable acces off Website access
+const int lowerLimitSwitchPin = 14; //Pin for Lower Limit Switch
+bool upperLimitSwitchPressed = false;
 int stepperTargetPosition = 0;      //Target to move to during next step
 
 //BME specific Variables
@@ -86,6 +88,9 @@ float balluffPressure;  //Contains most recent pressure reading from Balluff sen
 long balluffPreviousTimeMillis = 0;   //Time of last pressure reading from Balluff sensor
 int balluffSampleTime = 100;   //Time intervall between Blluff readings in ms, limited by reading time of ADS1115
 
+//Website specific Variables 
+long websitePreviousTimeMillis = 0; //Runntime variable, maybe place somewhere else
+int websiteUpdateTime = 100;
 
 //Hardware in the Loop specific Variables
 int HILsendStepperPositionIntervall = 10;    //Time intervall between sending
@@ -94,8 +99,8 @@ long HILstepperPreviousTimeMillis = 0;
 //Stepper Settings -------------------------------------------------------------
 #define MotorInterfaceType 4  //FULL4Wires 
 
-int velocitySteps = 900;      //Steps per s
-int accelerationSteps = 500;  //Steps per s^2
+int velocitySteps = 700;      //Steps per s
+int accelerationSteps = 700;  //Steps per s^2
 
 AccelStepper stepper = AccelStepper(MotorInterfaceType, 19, 18, 17, 16);  //Pin 19-16 4 Phase connection
 
@@ -118,6 +123,15 @@ WebSocketsServer webSocket = WebSocketsServer(81);  // live connection to the pa
 
 
 //Website Functions ------------------------------------------------------------
+void sendJsonFloat(const char *type, float value) {   //Sending Float data to website
+  StaticJsonDocument<100> doc;
+  doc["type"] = type;
+  doc["value"] = value;
+  String json;
+  serializeJson(doc, json);
+  webSocket.broadcastTXT(json);                  // to all connected pages
+}
+
 void sendJsonInt(const char *type, int value) {   //Sending Int data to website
   StaticJsonDocument<100> doc;
   doc["type"] = type;
@@ -285,6 +299,17 @@ void webSocketEvent(uint8_t num, WStype_t type, uint8_t *payload, size_t length)
   }
 }
 
+void sendRegularWebsiteUpdate(){    //Regurlarly update Website Data, called in void loop, frequency controll via websiteUpdateTime
+  //Update the Statusblock LEDs on the Website first
+  sendJsonBool("zeroPositionKonwn", BEreferenced);
+  sendJsonBool("lowerLimitSwitch", lowerLimitSwitchPressed);
+  sendJsonBool("upperLimitSwitch", upperLimitSwitchPressed);
+
+  //Update Statusblock Pressure Values 
+  sendJsonFloat("pressureBalluff", balluffPressure);
+  sendJsonFloat("pressureBosch", bme280Pressure1);
+  sendJsonFloat("depthBottom", floatBottomWaterPressure * 10);  //Depth in cm, shoud later be calculated somewhere else
+}
 
 //stepResponse State Machine--------------------------------------------------------------------------------------------
 enum class stepResponseState {  //States for determineNBP state machine
@@ -380,7 +405,7 @@ void stepResponseStateMachine::onChange(stepResponseState prev, stepResponseStat
     
     case stepResponseState::moveToZero:
       stepResponseMotorPosTarget = -10000;    //Drive into Lower Limit to set Zero in the process, Find a better solution here
-      sendJsonBool("stepResponseLaunchConfirmed", true);  //Send Confirmation to UI
+      sendJsonBool("stepResponseLaunchConfirmed", true);  //Send Confirmation to UI, later move
       Serial.println("Moved into moveToZero");
       break;
 
@@ -581,20 +606,26 @@ void HILsendStepperPositionI2C(int stepperPosition) {    //Sends Stepper Positio
 
 //Stepper Functions
 void stepperNegotiateMovement(){    //Negotiats where Stepper should move and if it is allowed to do so
-  static bool previousLowerLimitSwitchPressed = true;         //Start with false
-  bool lowerLimitSwitchPressed = digitalRead(lowerLimitSwitchPin);  //Is switch pressed?
-
-  static bool previousUpperLimitSwitchPressed = true;         //Start with 
-  bool upperLimitSwitchPressed = digitalRead(upperLimitSwitchPin);  //Is switch pressed?
-
-  stepperCurrentPos = - stepper.currentPosition();    //Servo Position
+  //Flow: 1)Read Limit Switches; 2)Read Current Position; 3)
+  //Local variables
   static int targetPosition = 0;
   static int upperLimitPos = 1000;
+  static bool previousLowerLimitSwitchPressed = true;         //Start with false
+  static bool previousUpperLimitSwitchPressed = true;         //Start with false
+
+  // 1) Read Switches and Stepper Position
+  lowerLimitSwitchPressed = digitalRead(lowerLimitSwitchPin);  //Is switch pressed?
+  upperLimitSwitchPressed = digitalRead(upperLimitSwitchPin);  //Is switch pressed?
+  stepperCurrentPos = - stepper.currentPosition();    //Servo Position
+  
+  // 2) Proccess Movemnet Requests, prioritise, prevent double Requests
+  if(stepResponse.getState() != stepResponseState::Idle){   //External logic ensures no two state machines are active at the same time
+    targetPosition = stepResponseMotorPosTarget;
+  }
 
   if(moveStepsLaunchRequested){   //Handle manual MoveSteps, checks if no other movent is requested, lowest Prio
     if(stepResponse.getState() == stepResponseState::Idle && determineNBP.getState() == NBPstate::Idle){
       targetPosition = stepperCurrentPos + moveSteps;
-      //Serial.println("New targetPosition = moveSteps");
       moveStepsLaunchRequested = false;
     }
   }
@@ -602,19 +633,14 @@ void stepperNegotiateMovement(){    //Negotiats where Stepper should move and if
   if(moveToLaunchRequested){    //Handle manual MoveSteps, checks if no other movent is requested, lowest Prio
     if(stepResponse.getState() == stepResponseState::Idle && determineNBP.getState() == NBPstate::Idle){
       targetPosition = moveTo;
-      //Serial.println("New targetPosition = moveSteps");
       moveToLaunchRequested = false;
     }
   }
 
-  if(stepResponse.getState() != stepResponseState::Idle){   //External logic ensures no two state machines are active at the same time
-    targetPosition = stepResponseMotorPosTarget;
-  }
-
+  // 3) Prevent Crashes
   if(upperLimitSwitchPressed){              //is BE in Upper Limit
     if(!previousUpperLimitSwitchPressed){   //Rising Edge Upper Limit
       stepper.stop();                       //Haaaaalt Stopp, hier nach bewegt sich nix mehr hoffentlich, sonst Kurwa Bobre
-      //Serial.println("First Upper Press");  //If this and the following prints are active, sth in the BE Movement is propably fucked, just a Headsup
       upperLimitPos = stepperCurrentPos;
       while (stepper.distanceToGo() != 0){  //Roadblock, to ensure servo is stopped
         stepper.run();                      //keep Servo running
@@ -629,13 +655,11 @@ void stepperNegotiateMovement(){    //Negotiats where Stepper should move and if
   if(lowerLimitSwitchPressed){              //Is BE in Lower Limit
     if(!previousLowerLimitSwitchPressed){   //Rising Edge Lower Limit
       stepper.stop();                       //Haaaaalt Stopp, hier bewegt sich nix mehr
-      //Serial.println("First Upper Press");
       while (stepper.distanceToGo() != 0){  //Roadblock, to ensure servo is stopped
         stepper.run();                      //keep Servo running
         //Serial.println("Still Stoping");
       } 
       BEreferenced = true;    
-      sendJsonBool("zeroPositionKonwn", true);  //Send MSG to UI
       stepper.setCurrentPosition(0);        //Reset zero Position at the end of breaking, should stop at same position regardless of end switch
     } else if(targetPosition < 0){          //If in Limit the second cycle, only allow movement out of Limit
       targetPosition = stepperCurrentPos;   //Prevent Servo from driving over End Stop
@@ -680,7 +704,7 @@ void setup() {
   bool logArraysSucessfull = logAllocArray();
 
   //Stepper Config ---------------------------------------------------------------------------
-  stepper.setMaxSpeed(1000);
+  stepper.setMaxSpeed(velocitySteps);
   stepper.setAcceleration(500);
   
   //Initiate Upper and Lower Limit Switches --------------------------------------------------
@@ -707,7 +731,11 @@ void loop() {
     balluffPressure = (ads1015.computeVolts(ads1015.readADC_SingleEnded(1)) / 3.3*3000-1000) / 10; //Reads Voltage at ADS and calculates it to Pressure in Pa
     floatBottomWaterPressure = balluffPressure; //Balluff Pressure, as its a differential Sensor lol
     balluffPreviousTimeMillis = millis(); 
-    Serial.println(floatBottomWaterPressure);
+  }
+
+  if (millis() - websitePreviousTimeMillis >= websiteUpdateTime){
+    websitePreviousTimeMillis = millis(); //Slight loss between previous millis call and this one possible
+    sendRegularWebsiteUpdate();
   }
 
   //Continuous loops

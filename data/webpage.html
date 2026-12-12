@@ -11,6 +11,7 @@
     label, output { display: block; margin: 0.8em 0 0.3em; }
     input, button { font-size: 1em; padding: 0.4em; }
     input[type=number] { width: 100%; box-sizing: border-box; }
+    input.readout { width: 100%; box-sizing: border-box; background: #f3f3f3; border: 1px solid #ccc; border-radius: 4px; }
     output { font-size: 1.5em; font-weight: bold; }
 
     .row { display: flex; align-items: center; gap: 0.8em; margin: 0.8em 0; }
@@ -18,6 +19,17 @@
     .status { width: 1.4em; height: 1.4em; border-radius: 50%; background: red; flex: none; }
     .status.orange { background: orange; }
     .status.green  { background: limegreen; }
+
+    /* compact status block: lights on the left, read-only numbers on the right */
+    .status-grid { display: grid; grid-template-columns: auto 1fr; gap: 0 1.2em; align-items: stretch; }
+    .status-lights { display: flex; flex-direction: column; justify-content: space-around; }
+    .status-lights .light { display: flex; align-items: center; gap: 0.6em; }
+    .status-readouts label { font-size: 0.8em; margin: 0.3em 0 0.1em; }
+    .status-readouts label:first-child { margin-top: 0; }
+    .status-readouts input.readout { padding: 0.2em 0.4em; }
+
+    /* block title on the left, optional button on the right */
+    .block-header { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; }
 
     /* NBP feedback buttons: greyed out by default, soft green / soft red when enabled */
     .row.feedback button { flex: 1; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; }
@@ -31,15 +43,41 @@
   <!-- Status -->
   <section>
     <h2>Status</h2>
-    <div class="row">
-      <span id="zeroPositionKonwn" class="status" title="green = BE referenced, red = not referenced"></span>
-      <span>BE referenced</span>
+    <div class="status-grid">
+      <div class="status-lights">
+        <div class="light">
+          <span id="zeroPositionKonwn" class="status" title="green = BE referenced, red = not referenced"></span>
+          <span>BE referenced</span>
+        </div>
+        <div class="light">
+          <span id="upperLimitSwitch" class="status" title="green = upper limit switch active, red = not active"></span>
+          <span>Upper Limit Switch</span>
+        </div>
+        <div class="light">
+          <span id="lowerLimitSwitch" class="status" title="green = lower limit switch active, red = not active"></span>
+          <span>Lower Limit Switch</span>
+        </div>
+      </div>
+
+      <div class="status-readouts">
+        <label for="pressureBalluff">Pressure Balluff [kPa]</label>
+        <input type="text" id="pressureBalluff" class="readout" value="0.00" readonly>
+
+        <label for="pressureBosch">Pressure BME280 [kPa]</label>
+        <input type="text" id="pressureBosch" class="readout" value="0.00" readonly>
+
+        <label for="depthBottom">Depth Bottom [cm]</label>
+        <input type="text" id="depthBottom" class="readout" value="0.00" readonly>
+      </div>
     </div>
   </section>
 
   <!-- Manual control -->
   <section>
-    <h2>Manuelle Kontrolle</h2>
+    <div class="block-header">
+      <h2>Manual Control</h2>
+      <button id="referenceBE">Reference BE</button>
+    </div>
 
     <label for="moveSteps">moveSteps</label>
     <div class="row">
@@ -56,7 +94,7 @@
 
   <!-- Neutral Buoyancy Position calibration -->
   <section>
-    <h2>Neutral Buoyancy Position<br>Kalibrierung</h2>
+    <h2>Neutral Buoyancy Position<br>Calibration</h2>
 
     <label for="NBPresolution">NBP resolution</label>
     <input type="number" id="NBPresolution" step="1" value="0">
@@ -77,15 +115,15 @@
 
   <!-- Step response -->
   <section>
-    <h2>Sprungantwort</h2>
+    <h2>Step Response</h2>
 
-    <label for="stepResponseStartPosition">Startwert</label>
+    <label for="stepResponseStartPosition">Startposition</label>
     <input type="number" id="stepResponseStartPosition" step="1" value="0">
 
-    <label for="stepResponseStepHight">Sprunghöhe</label>
+    <label for="stepResponseStepHight">Step Height</label>
     <input type="number" id="stepResponseStepHight" step="1" value="0">
 
-    <label for="stepResponseDuration">Sinkdauer [s]</label>
+    <label for="stepResponseDuration">Dive Duration [s]</label>
     <input type="number" id="stepResponseDuration" step="1" value="0">
 
     <div class="row">

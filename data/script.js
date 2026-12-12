@@ -21,10 +21,23 @@ function setNBPmanualButtons(enabled) {
 }
 
 const zeroPositionLight = document.getElementById("zeroPositionKonwn");
+const upperLimitLight   = document.getElementById("upperLimitSwitch");
+const lowerLimitLight   = document.getElementById("lowerLimitSwitch");
+
+const outPressureBalluff = document.getElementById("pressureBalluff");
+const outPressureBosch   = document.getElementById("pressureBosch");     // shown as "Pressure BME280"
+const outDepthBottom     = document.getElementById("depthBottom");
+
+// readout fields: number with 2 decimals ("-" if the value is not a number)
+function showNumber(el, value) {
+  const n = Number(value);
+  el.value = Number.isFinite(n) ? n.toFixed(2) : "-";
+}
 const inputMoveSteps    = document.getElementById("moveSteps");
 const buttonMoveSteps   = document.getElementById("moveStepsButton");
 const inputMoveTo       = document.getElementById("moveTo");
 const buttonMoveTo      = document.getElementById("moveToButton");
+const buttonReferenceBE = document.getElementById("referenceBE");
 
 // ------------------------------------------------------------ State
 let NBPlaunchConfirmed = false;
@@ -34,6 +47,8 @@ let stepResponseLaunchConfirmed = false;
 let stepResponseSuccefull = false;
 
 let zeroPositionKonwn = false;
+let upperLimitSwitch = false;
+let lowerLimitSwitch = false;
 
 let logTimes = [];
 let logPressures = [];
@@ -52,6 +67,8 @@ function updateLights() {
   setLight(statusLight, NBPlaunchConfirmed, NBPdeterminedSuccesfull);
   setLight(stepStatusLight, stepResponseLaunchConfirmed, stepResponseSuccefull);
   setLight(zeroPositionLight, false, zeroPositionKonwn);   // red / green only
+  setLight(upperLimitLight, false, upperLimitSwitch);
+  setLight(lowerLimitLight, false, lowerLimitSwitch);
 }
 
 // ------------------------------------------------------------ Log -> CSV
@@ -111,6 +128,19 @@ function connect() {
         updateLights();
         break;
 
+      case "upperLimitSwitch":
+        upperLimitSwitch = !!msg.value;
+        updateLights();
+        break;
+      case "lowerLimitSwitch":
+        lowerLimitSwitch = !!msg.value;
+        updateLights();
+        break;
+
+      case "pressureBalluff": showNumber(outPressureBalluff, msg.value); break;
+      case "pressureBosch":   showNumber(outPressureBosch, msg.value);   break;
+      case "depthBottom":     showNumber(outDepthBottom, msg.value);     break;
+
       case "logChunk":
         if (msg.start === 0) { logTimes = []; logPressures = []; logSteppers = []; }   // new transfer
         logTimes.push(...msg.t);
@@ -154,7 +184,7 @@ buttonStepLaunch.addEventListener("click", () => {
   send({ type: "stepResponseLaunch", startPosition, stepHight, duration });
 });
 
-// NBP feedback buttons: send the answer (true = Abgetaucht, false = Geblieben), then grey out again
+// NBP feedback buttons: each button sends its own message type with value true, then both grey out again
 function sendNBPmanualResult(type) {
   setNBPmanualButtons(false);
   send({ type: type, value: true });
@@ -163,6 +193,10 @@ buttonNBPdived.addEventListener("click",  () => sendNBPmanualResult("NBPmanualRe
 buttonNBPstayed.addEventListener("click", () => sendNBPmanualResult("NBPmanualResultStay"));   // Geblieben
 
 // Manual control
+buttonReferenceBE.addEventListener("click", () => {
+  send({ type: "referenceBE", value: true });
+});
+
 buttonMoveSteps.addEventListener("click", () => {
   const value = parseInt(inputMoveSteps.value, 10);
   if (Number.isNaN(value)) return;
