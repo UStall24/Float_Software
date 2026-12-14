@@ -73,6 +73,7 @@ const int upperLimitSwitchPin = 13; //Pin for Upper Limit Switch
 bool lowerLimitSwitchPressed = false; //Public to enable acces off Website access
 const int lowerLimitSwitchPin = 14; //Pin for Lower Limit Switch
 bool upperLimitSwitchPressed = false;
+int debounceTime = 10;  //in ms
 int stepperTargetPosition = 0;      //Target to move to during next step
 
 //BME specific Variables
@@ -612,11 +613,28 @@ void stepperNegotiateMovement(){    //Negotiats where Stepper should move and if
   static int upperLimitPos = 1000;
   static bool previousLowerLimitSwitchPressed = true;         //Start with false
   static bool previousUpperLimitSwitchPressed = true;         //Start with false
+  static int fallingEdgeLowerLimitSwitchTime;
+  static int fallingEdgeUpperLimitSwitchTime;
 
   // 1) Read Switches and Stepper Position
   lowerLimitSwitchPressed = digitalRead(lowerLimitSwitchPin);  //Is switch pressed?
   upperLimitSwitchPressed = digitalRead(upperLimitSwitchPin);  //Is switch pressed?
   stepperCurrentPos = - stepper.currentPosition();    //Servo Position
+  
+  // 1.5) Debounce switches after falling edge
+  if(!lowerLimitSwitchPressed && previousLowerLimitSwitchPressed){
+    fallingEdgeLowerLimitSwitchTime = millis();
+  }
+  if(!upperLimitSwitchPressed && previousUpperLimitSwitchPressed){
+    fallingEdgeUpperLimitSwitchTime = millis();
+  }
+
+  if(millis() <= fallingEdgeLowerLimitSwitchTime + debounceTime){
+    lowerLimitSwitchPressed = false;  //Prevents debounce rises
+  }
+  if(millis() <= fallingEdgeUpperLimitSwitchTime + debounceTime){
+    upperLimitSwitchPressed = false;  //Prevents debounce rises
+  }
   
   // 2) Proccess Movemnet Requests, prioritise, prevent double Requests
   if(stepResponse.getState() != stepResponseState::Idle){   //External logic ensures no two state machines are active at the same time

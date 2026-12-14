@@ -1,0 +1,74 @@
+{
+  "_readme": [
+    "Event lookup table for the debug log. Served from LittleFS next to webpage.html.",
+    "Wire record = 3 chars category + uint8 event ID + int16 payload + uint32 millis.",
+    "{p} in the text is replaced by the payload, followed by 'unit' if one is given.",
+    "Never reuse or renumber an ID once it has appeared in an export.",
+    "Unknown category or ID is shown raw as CAT/ID with its payload."
+  ],
+
+  "version": 1,
+
+  "categories": {
+    "SYS": {
+      "name": "System",
+      "events": {
+        "1": { "text": "Boot," },
+        "2": { "text": "Event table version 1" }
+      }
+    },
+
+    "NET": {
+      "name": "Network",
+      "events": {
+        "1": { "text": "Client {p} connected" },
+        "2": { "text": "Client {p} disconnected" }
+      }
+    },
+
+    "LIM": {
+      "name": "Limit switches",
+      "events": {
+        "1": { "text": "Lower switch pressed" },
+        "2": { "text": "Lower switch released" },
+        "3": { "text": "Upper switch pressed at {p}", "unit": "steps" },
+        "4": { "text": "Upper switch released" }
+      }
+    },
+
+    "STP": {
+      "name": "Stepper",
+      "events": {
+        "1": { "text": "Move to {p}", "unit": "steps" },
+        "2": { "text": "Move by {p}", "unit": "steps" },
+        "3": { "text": "Target reached at {p}", "unit": "steps" },
+        "4": { "text": "Movement blocked by limit, target {p}", "unit": "steps" }
+      }
+    },
+
+    "STR": {
+      "name": "Step response",
+      "events": {
+        "1": { "text": "Launch, step height {p}", "unit": "steps" },
+        "2": { "text": "State: move to zero" },
+        "3": { "text": "State: move to start {p}", "unit": "steps" },
+        "4": { "text": "State: step to {p}", "unit": "steps" },
+        "5": { "text": "State: step back" },
+        "6": { "text": "Finished" },
+        "7": { "text": "Soft reset" }
+      }
+    },
+
+    "NBP": {
+      "name": "Neutral buoyancy point",
+      "events": {
+        "1": { "text": "Started, resolution {p}" },
+        "2": { "text": "Dive, target {p}", "unit": "steps" },
+        "3": { "text": "Surfacing" },
+        "4": { "text": "Manual: float stayed" },
+        "5": { "text": "Manual: float dived" },
+        "6": { "text": "Result {p}", "unit": "steps" }
+      }
+    }
+  }
+}
