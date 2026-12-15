@@ -10,6 +10,7 @@
 #include <Adafruit_ADS1X15.h>
 #include <Wire.h>
 #include <math.h>
+#include <PID.h>
 
 #define I2C_SCL 22  //Pins for I2C
 #define I2C_SDA 21
