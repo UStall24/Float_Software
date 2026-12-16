@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <PID.h>
 
 //PID Parameters, set once bevore the start of a run
 float pidP;   //Well, the obvious Controller Parameters
@@ -17,7 +18,8 @@ float E_pressureIntegral;
 float E_pressureDerivate;
 float E_pressureIntegersArray[E_pressureIntegersArrayLength]; //"Circular" Array for past errors
 float E_pressureDerivateArray[E_pressureDerivateArrayLength];
-int arrayCurrentPosition;
+int arrayIntegrationCurrentPosition;
+int arrayDerivateCurrentPosition;
 int targetDepth; //in cm
 unsigned long currentTime = 0;
 unsigned long previousTime = 0;
@@ -36,25 +38,26 @@ int PIDeachStep(float currentPressure){
     timeDif = currentTime - previousTime;
 
     //3) Add timeweighted Errors to array
-    E_pressureIntegersArray[arrayCurrentPosition % E_pressureIntegersArrayLength] = E_pressureCurrent * timeDif * 1e-6;
+    E_pressureIntegersArray[arrayIntegrationCurrentPosition % E_pressureIntegersArrayLength] = E_pressureCurrent * timeDif * 1e-6;
     float derivateError = (E_pressureCurrent - E_pressurePrevious) / (timeDif * 1e-6); //Decrease to kPa/s
-    E_pressureDerivateArray[arrayCurrentPosition % E_pressureDerivateArrayLength] = derivateError;
+    E_pressureDerivateArray[arrayDerivateCurrentPosition % E_pressureDerivateArrayLength] = derivateError;
 
     //4) Calculate Integer Error
     E_pressureIntegral = 0;
-    for(int i = arrayCurrentPosition; i > arrayCurrentPosition - integrationDepth; i--){
+    for(int i = arrayIntegrationCurrentPosition; i > arrayIntegrationCurrentPosition - integrationDepth; i--){
         E_pressureIntegral += E_pressureIntegersArray[(i + E_pressureIntegersArrayLength) % E_pressureIntegersArrayLength];
     }
 
     //5) Calculate floating average Derivate
     E_pressureDerivate = 0;
-    for(int i = arrayCurrentPosition; i > arrayCurrentPosition - derivateFloatingAverageDepth; i--){
+    for(int i = arrayDerivateCurrentPosition; i > arrayDerivateCurrentPosition - derivateFloatingAverageDepth; i--){
         E_pressureDerivate += E_pressureDerivateArray[(i + E_pressureDerivateArrayLength) % E_pressureDerivateArrayLength];
     }
     E_pressureDerivate = E_pressureDerivate / derivateFloatingAverageDepth;
 
     //6) Increment current array position
-    arrayCurrentPosition ++;
+    arrayIntegrationCurrentPosition = (arrayIntegrationCurrentPosition ++) % E_pressureIntegersArrayLength;
+    arrayDerivateCurrentPosition = (arrayDerivateCurrentPosition ++) % E_pressureDerivateArrayLength;
 
     //7) Calculate and return controller value
     return pidP * E_pressureCurrent + pidI * E_pressureIntegral + pidD * E_pressureDerivate;
