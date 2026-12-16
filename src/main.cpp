@@ -94,8 +94,10 @@ long websitePreviousTimeMillis = 0; //Runntime variable, maybe place somewhere e
 int websiteUpdateTime = 100;
 
 //Hardware in the Loop specific Variables
-int HILsendStepperPositionIntervall = 10;    //Time intervall between sending
+int HILsendStepperPositionIntervall = 100;    //Time intervall between sending
 long HILstepperPreviousTimeMillis = 0;
+uint8_t HILlastI2CError = 0;
+uint32_t HILi2CErrorCount = 0;
 
 //Stepper Settings -------------------------------------------------------------
 #define MotorInterfaceType 4  //FULL4Wires 
@@ -589,7 +591,7 @@ void logAddSampleByTime(int timeIntervall, float pressure, int stepperPosition){
 //Hardware in a Loop Functions
 void HILsendStepperPositionI2C(int stepperPosition) {    //Sends Stepper Position to Pico over I2C
   
-  if(millis() - HILstepperPreviousTimeMillis >= HILsendStepperPositionIntervall){   //Only Sening in Intervalls
+  if(millis() - HILstepperPreviousTimeMillis >= HILsendStepperPositionIntervall){   //Only Sending in Intervalls
     HILstepperPreviousTimeMillis = millis();
 
     uint8_t data[5];
@@ -602,6 +604,12 @@ void HILsendStepperPositionI2C(int stepperPosition) {    //Sends Stepper Positio
     Wire.beginTransmission(0x48);
     Wire.write(data, 5);
     Wire.endTransmission();
+
+    HILlastI2CError = Wire.endTransmission();
+
+    if (HILlastI2CError != 0) {
+      HILi2CErrorCount++;
+    }
   }
 }
 
@@ -728,6 +736,9 @@ void setup() {
   //Initiate Upper and Lower Limit Switches --------------------------------------------------
   pinMode(upperLimitSwitchPin, INPUT_PULLUP);
   pinMode(lowerLimitSwitchPin, INPUT_PULLUP);
+
+  //Initiate wire----------------------------------------------------------------------------
+  Wire.begin(I2C_SDA, I2C_SCL);
 
   //Initialize BME --------------------------------------------------------------------------
   bme280_2.begin(0x77);  // Initialize BME280 at the default address 0x77
